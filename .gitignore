@@ -5,8 +5,6 @@ models/
 # Laporan Word & gambar pendukungnya
 laporan/
 
-# Script generate laporan — tidak bagian dari sistem ML
-buat_laporan.py
 
 # Python cache
 __pycache__/
