@@ -32,11 +32,13 @@ Tantangan utama yang ditangani:
 
 | Library       | Versi  |
 |---------------|--------|
-| Python        | 3.11+  |
-| scikit-learn  | 1.7.2  |
-| pandas        | 2.3.3  |
-| numpy         | 2.2.6  |
-| fastapi       | 0.115.6|
+| Python        | 3.10.0 |
+| scikit-learn  | 1.4.2  |
+| pandas        | 2.2.2  |
+| numpy         | 1.26.4 |
+| fastapi       | 0.111.0|
+| uvicorn       | 0.30.0 |
+| pydantic      | 2.12.5 |
 
 ---
 

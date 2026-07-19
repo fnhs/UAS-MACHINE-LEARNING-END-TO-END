@@ -19,7 +19,7 @@ from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, r2_score
-from sklearn.model_selection import cross_validate, train_test_split
+from sklearn.model_selection import cross_validate, train_test_split, RandomizedSearchCV
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -194,12 +194,47 @@ if __name__ == "__main__":
     hasil_cv = bandingkan_model(X_train, y_train, fitur_bool_ada)
 
     nama_terbaik = min(hasil_cv, key=lambda k: hasil_cv[k]["mae_mean"])
-    print(f"\nModel terbaik: {nama_terbaik}")
+    print(f"\nModel terbaik dari CV: {nama_terbaik}")
 
-    # Latih pipeline utuh
-    print(f"Melatih {nama_terbaik} pada seluruh data train...")
+    # ── Hyperparameter Tuning dengan RandomizedSearchCV ──────────────────────
+    print(f"\n--- Hyperparameter Tuning ({nama_terbaik}) ---")
+    preprocessor_tune = buat_preprocessor(fitur_bool_ada)
+
+    if nama_terbaik == "RandomForest":
+        param_dist = {
+            "model__n_estimators":  [100, 200, 300],
+            "model__max_depth":     [10, 20, None],
+            "model__min_samples_split": [2, 5, 10],
+            "model__max_features":  ["sqrt", "log2"],
+        }
+        base_model = RandomForestRegressor(random_state=RANDOM_STATE, n_jobs=-1)
+    elif nama_terbaik == "GradientBoosting":
+        param_dist = {
+            "model__n_estimators":  [100, 200, 300],
+            "model__learning_rate": [0.05, 0.1, 0.2],
+            "model__max_depth":     [3, 5, 7],
+        }
+        base_model = GradientBoostingRegressor(random_state=RANDOM_STATE)
+    else:  # Ridge
+        param_dist = {"model__alpha": [0.1, 1.0, 10.0, 100.0]}
+        base_model = Ridge()
+
+    pipe_tune = Pipeline([("prep", preprocessor_tune), ("model", base_model)])
+    search = RandomizedSearchCV(
+        pipe_tune, param_dist,
+        n_iter=8, cv=3,
+        scoring="neg_mean_absolute_error",
+        random_state=RANDOM_STATE, n_jobs=-1, verbose=1,
+    )
+    search.fit(X_train, y_train)
+    pipeline_final = search.best_estimator_
+    best_params = {k.replace("model__", ""): v for k, v in search.best_params_.items()}
+    best_mae_cv  = -search.best_score_
+
+    print(f"Parameter terbaik : {best_params}")
+    print(f"MAE terbaik (CV)  : ${best_mae_cv:,.0f}")
+
     t0 = time.time()
-    pipeline_final = latih_model_terbaik(X_train, y_train, nama_terbaik, fitur_bool_ada)
     durasi = time.time() - t0
 
     # Simpan pipeline utuh (bukan model telanjang)
@@ -228,6 +263,8 @@ if __name__ == "__main__":
             k: {m: round(v, 4) for m, v in vd.items()}
             for k, vd in hasil_cv.items()
         },
+        "tuning_best_params": best_params,
+        "tuning_best_mae_cv": round(best_mae_cv, 2),
     }
     with open(MODELS_DIR / "metadata.json", "w") as f:
         json.dump(metadata, f, indent=2)
