@@ -83,12 +83,19 @@ Download dataset dari https://www.kaggle.com/datasets/andreinovikov/used-cars-da
 lalu simpan file CSV ke folder `data/` dengan nama `car_details.csv`.
 
 ### 5. Jalankan pipeline lengkap
+
+> **Catatan waktu:** `train.py` melakukan 5-fold CV + RandomizedSearchCV (8 iterasi × 3 fold)
+> pada 80.000 sampel. Perkiraan waktu: **15–40 menit** tergantung spesifikasi mesin.
+
 ```bash
-python src/load_data.py      # Tahap 1: muat & inspeksi data
-python src/eda.py            # Tahap 2: EDA, grafik tersimpan di reports/
-python src/train.py          # Tahap 3: training 3 model, simpan model.joblib
-python src/evaluate.py       # Tahap 3: evaluasi test set
+python src/load_data.py      # Tahap 1: muat & inspeksi data  (~5 detik)
+python src/eda.py            # Tahap 2: EDA, grafik → reports/ (~1 menit)
+python src/train.py          # Tahap 3: training + tuning      (~15–40 menit)
+python src/evaluate.py       # Tahap 4: evaluasi test set      (~30 detik)
 ```
+
+`models/model.joblib` dan `models/metadata.json` akan terbentuk otomatis setelah `train.py` selesai.
+File model dikecualikan dari git (ukuran ~465 MB) dan harus diproduksi ulang dari kode.
 
 ### 6. Jalankan API
 ```bash
@@ -110,40 +117,39 @@ python -m pytest tests/ -v
 curl -X POST "http://localhost:8000/predict-harga" \
   -H "Content-Type: application/json" \
   -d '{
-    "nama": "Maruti Swift",
-    "tahun": 2018,
-    "km_driven": 45000,
-    "bahan_bakar": "Petrol",
-    "tipe_penjual": "Individual",
-    "transmisi": "Manual",
-    "pemilik": "First Owner",
-    "mileage_kmpl": 21.4,
-    "engine_cc": 1197,
-    "max_power_bhp": 82.0,
-    "seats": 5
+    "manufacturer": "Toyota",
+    "year": 2019,
+    "mileage": 45000,
+    "fuel_type": "Gasoline",
+    "transmission": "Automatic",
+    "drivetrain": "FWD",
+    "mpg": 32.0,
+    "accidents_or_damage": 0,
+    "one_owner": 1,
+    "personal_use_only": 1
   }'
 ```
 
 **Respons:**
 ```json
 {
-  "harga_prediksi": 550000.0,
-  "satuan": "INR",
-  "keyakinan_interval": {"batas_bawah": 480000.0, "batas_atas": 620000.0},
+  "harga_prediksi_usd": 18750.50,
+  "keyakinan_interval": {"batas_bawah": 15937.93, "batas_atas": 21563.08},
   "model_versi": "1.0.0"
 }
 ```
 
-### Request tidak valid (422)
+### Request tidak valid (422) — enum salah
 ```bash
 curl -X POST "http://localhost:8000/predict-harga" \
   -H "Content-Type: application/json" \
-  -d '{"nama": "Maruti Swift", "tahun": 2018}'
+  -d '{"manufacturer":"Toyota","year":2019,"mileage":45000,"fuel_type":"Solar","transmission":"Automatic","drivetrain":"FWD","mpg":32.0}'
 ```
 
 **Respons 422:**
 ```json
 {
-  "detail": [{"type": "missing", "loc": ["body", "km_driven"], "msg": "Field required"}]
+  "detail": [{"type": "literal_error", "loc": ["body", "fuel_type"],
+    "msg": "Input should be 'Gasoline', 'Diesel', 'Electric', 'Hybrid', 'Plug-In Hybrid' or 'E85 Flex Fuel'"}]
 }
 ```
